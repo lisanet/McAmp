@@ -42,11 +42,17 @@ class MainWindow: NSWindow {
         equalizerView.isShaded ? WinampTheme.shadedHeight : WinampTheme.equalizerHeight
     }
     
+    static func scaledHeight(height: CGFloat) -> CGFloat {
+        // scale in multiples of MainPlayerHeight to avoid rounding error in PlaylistView height
+        let sh = (WinampTheme.mainPlayerHeight * WinampTheme.scale).rounded() * height / WinampTheme.mainPlayerHeight
+        return sh
+    }
+    
     private func applyPlaylistGeometry(keepingTopLeft: Bool) {
         let scale = WinampTheme.scale
         let height = playlistEffectiveHeight
         let size = NSSize(width: (playlistLogicalWidth * scale).rounded(),
-                          height: (height * scale).rounded())
+                          height: Self.scaledHeight(height: height))
         
         if keepingTopLeft {
                 dockingController.resizeKeepingTopLeft(.playlist, to: size)
@@ -74,7 +80,7 @@ class MainWindow: NSWindow {
     private func applyShadeState(id: DockWindowID, window: NSWindow, view: NSView, logicalHeight: CGFloat) {
         let scale = WinampTheme.scale
         let size = NSSize(width: (WinampTheme.windowWidth * scale).rounded(),
-                          height: (logicalHeight * scale).rounded())
+                          height: Self.scaledHeight(height: logicalHeight))
         dockingController.resizeKeepingTopLeft(id, to: size)
 
         if let container = window.contentView {
@@ -107,7 +113,7 @@ class MainWindow: NSWindow {
             (equalizerWindow as NSWindow, equalizerView as NSView, WinampTheme.windowWidth, eqLogicalHeight)
         ] {
             let old = window.frame
-            let size = NSSize(width: (width * scale).rounded(), height: (height * scale).rounded())
+            let size = NSSize(width: (width * scale).rounded(), height: Self.scaledHeight(height: height))
             window.setFrame(NSRect(x: old.minX, y: old.maxY - size.height,
                                    width: size.width, height: size.height), display: true)
             if let container = window.contentView {
@@ -186,7 +192,7 @@ class MainWindow: NSWindow {
         func makeAuxWindow(height: CGFloat) -> WinampAuxiliaryWindow {
             let rect = NSRect(x: 0, y: 0,
                               width: scaledWidth,
-                              height: (height * s).rounded())
+                              height: Self.scaledHeight(height: height))
             let window = WinampAuxiliaryWindow(
                 contentRect: rect,
                 styleMask: [.borderless, .miniaturizable],
@@ -214,7 +220,7 @@ class MainWindow: NSWindow {
                                    stackTop - (mainHeight * s).rounded()))
         let mainRect = NSRect(x: screen.minX + 100, y: initialMainY,
                               width: scaledWidth,
-                              height: (mainHeight * s).rounded())
+                              height: Self.scaledHeight(height: mainHeight))
         super.init(
             contentRect: mainRect,
             styleMask: [.borderless, .miniaturizable],
@@ -307,10 +313,7 @@ class MainWindow: NSWindow {
     }
 
     private func install(view: NSView, in window: NSWindow, logicalHeight: CGFloat) {
-        let s = WinampTheme.scale
-        let scaledWidth = (WinampTheme.windowWidth * s).rounded()
-        let scaledHeight = (logicalHeight * s).rounded()
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: scaledWidth, height: scaledHeight))
+        let container = NSView(frame: window.frame)
         container.setBoundsSize(NSSize(width: WinampTheme.windowWidth, height: logicalHeight))
         container.wantsLayer = true
         window.contentView = container
