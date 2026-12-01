@@ -42,17 +42,22 @@ class MainWindow: NSWindow {
         equalizerView.isShaded ? WinampTheme.shadedHeight : WinampTheme.equalizerHeight
     }
     
-    static func scaledHeight(height: CGFloat) -> CGFloat {
+    static func scaledWidth(w: CGFloat) -> CGFloat {
+        // scaled in 25 steps
+        let sw = (25 * WinampTheme.scale).rounded() * w / 25
+        return sw
+    }
+    
+    static func scaledHeight(h: CGFloat) -> CGFloat {
         // scale in multiples of MainPlayerHeight to avoid rounding error in PlaylistView height
-        let sh = (WinampTheme.mainPlayerHeight * WinampTheme.scale).rounded() * height / WinampTheme.mainPlayerHeight
+        let sh = (WinampTheme.mainPlayerHeight * WinampTheme.scale).rounded() * h / WinampTheme.mainPlayerHeight
         return sh
     }
     
     private func applyPlaylistGeometry(keepingTopLeft: Bool) {
-        let scale = WinampTheme.scale
         let height = playlistEffectiveHeight
-        let size = NSSize(width: (playlistLogicalWidth * scale).rounded(),
-                          height: Self.scaledHeight(height: height))
+        let size = NSSize(width: Self.scaledWidth(w: playlistLogicalWidth),
+                          height: Self.scaledHeight(h: height))
         
         if keepingTopLeft {
                 dockingController.resizeKeepingTopLeft(.playlist, to: size)
@@ -78,9 +83,8 @@ class MainWindow: NSWindow {
     }
 
     private func applyShadeState(id: DockWindowID, window: NSWindow, view: NSView, logicalHeight: CGFloat) {
-        let scale = WinampTheme.scale
-        let size = NSSize(width: (WinampTheme.windowWidth * scale).rounded(),
-                          height: Self.scaledHeight(height: logicalHeight))
+        let size = NSSize(width: Self.scaledWidth(w: WinampTheme.windowWidth),
+                          height: Self.scaledHeight(h: logicalHeight))
         dockingController.resizeKeepingTopLeft(id, to: size)
 
         if let container = window.contentView {
@@ -113,7 +117,7 @@ class MainWindow: NSWindow {
             (equalizerWindow as NSWindow, equalizerView as NSView, WinampTheme.windowWidth, eqLogicalHeight)
         ] {
             let old = window.frame
-            let size = NSSize(width: (width * scale).rounded(), height: Self.scaledHeight(height: height))
+            let size = NSSize(width: Self.scaledWidth(w: width), height: Self.scaledHeight(h: height))
             window.setFrame(NSRect(x: old.minX, y: old.maxY - size.height,
                                    width: size.width, height: size.height), display: true)
             if let container = window.contentView {
@@ -187,12 +191,12 @@ class MainWindow: NSWindow {
         let mainHeight = WinampTheme.mainPlayerHeight
         let eqHeight = WinampTheme.equalizerHeight
         let playlistHeight = WinampTheme.playlistMinHeight
-        let scaledWidth = (logicalWidth * s).rounded()
+        // let scaledWidth = (logicalWidth * s).rounded()
 
         func makeAuxWindow(height: CGFloat) -> WinampAuxiliaryWindow {
             let rect = NSRect(x: 0, y: 0,
-                              width: scaledWidth,
-                              height: Self.scaledHeight(height: height))
+                              width: Self.scaledWidth(w: logicalWidth),
+                              height: Self.scaledHeight(h: height))
             let window = WinampAuxiliaryWindow(
                 contentRect: rect,
                 styleMask: [.borderless, .miniaturizable],
@@ -219,8 +223,8 @@ class MainWindow: NSWindow {
                                max(screen.minY + totalStackHeight - (mainHeight * s).rounded(),
                                    stackTop - (mainHeight * s).rounded()))
         let mainRect = NSRect(x: screen.minX + 100, y: initialMainY,
-                              width: scaledWidth,
-                              height: Self.scaledHeight(height: mainHeight))
+                              width: Self.scaledWidth(w: logicalWidth),
+                              height: Self.scaledHeight(h: mainHeight))
         super.init(
             contentRect: mainRect,
             styleMask: [.borderless, .miniaturizable],
