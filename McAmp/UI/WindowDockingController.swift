@@ -18,7 +18,7 @@ private final class DockPreviewView: NSView {
     }
 }
 
-private final class DockPreviewWindow: NSWindow {
+private final class DockPreviewWindow: WinampDockWindow {
     init(frame: NSRect) {
         super.init(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         isOpaque = false
@@ -226,10 +226,11 @@ final class WindowDockingController {
 
         currentSnap = bestSnap(rawDelta: rawDelta)
         let delta = currentSnap?.delta ?? rawDelta
-        for member in draggedGroup {
-            guard let start = dragStartFrames[member] else { continue }
-            previews[member]?.setFrameOrigin(NSPoint(x: start.minX + delta.x, y: start.minY + delta.y))
+        let pairs = draggedGroup.compactMap { member -> (NSWindow, NSRect)? in
+            guard let start = dragStartFrames[member], let preview = previews[member] else { return nil }
+            return (preview, start)
         }
+        applyClampedDelta(delta, to: pairs)
     }
 
     func endDragging(mouseLocation: NSPoint) {
@@ -319,10 +320,45 @@ final class WindowDockingController {
             movingGroupInternally = false
             if let main = windows[.main] { lastMainOrigin = main.frame.origin }
         }
-        for member in draggedGroup {
-            guard let start = dragStartFrames[member], let window = windows[member] else { continue }
+
+        let pairs = draggedGroup.compactMap { member -> (NSWindow, NSRect)? in
+            guard let start = dragStartFrames[member], let window = windows[member] else { return nil }
+            return (window, start)
+        }
+        applyClampedDelta(delta, to: pairs)
+    }
+
+    /// Applies `delta` to every (window, startFrame) pair, then resyncs all
+    /// pairs to the LEAST motion any of them actually made. AppKit clamps the
+    /// frames it applies (constrainFrameRect: a window top edge stops at the
+    /// menu bar while the window still intersects the screen), so whichever
+    /// member is closest to the menu bar moves less than requested. Clamping
+    /// only ever reduces the magnitude of a motion, hence the smallest actual
+    /// motion per axis is the shared motion of the whole group. That makes the
+    /// group stop as soon as ANY of its members touches the menu bar — whether
+    /// that is the root or a panel docked above it.
+    private func applyClampedDelta(_ delta: NSPoint, to pairs: [(NSWindow, NSRect)]) {
+        for (window, start) in pairs {
             window.setFrameOrigin(NSPoint(x: start.minX + delta.x, y: start.minY + delta.y))
         }
+        var shared: NSPoint?
+        for (window, start) in pairs {
+            let applied = NSPoint(x: window.frame.minX - start.minX, y: window.frame.minY - start.minY)
+            shared = Self.lessMotion(shared, applied)
+        }
+        guard let shared else { return }
+        for (window, start) in pairs {
+            let target = NSPoint(x: start.minX + shared.x, y: start.minY + shared.y)
+            if window.frame.minX != target.x || window.frame.minY != target.y {
+                window.setFrameOrigin(target)
+            }
+        }
+    }
+
+    private static func lessMotion(_ a: NSPoint?, _ b: NSPoint) -> NSPoint {
+        guard let a else { return b }
+        return NSPoint(x: abs(a.x) <= abs(b.x) ? a.x : b.x,
+                       y: abs(a.y) <= abs(b.y) ? a.y : b.y)
     }
 
     // Also handle AppDelegate / macOS moving the main window after initialization.
