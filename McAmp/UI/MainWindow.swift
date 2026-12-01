@@ -43,8 +43,8 @@ class MainWindow: NSWindow {
     }
     
     static func scaledWidth(w: CGFloat) -> CGFloat {
-        // scaled in 25 steps
-        let sw = (25 * WinampTheme.scale).rounded() * w / 25
+        // scaled in multiples of windowWidth to avoid rounding error in PlaylistView width
+        let sw = (WinampTheme.windowWidth * WinampTheme.scale).rounded() * w / WinampTheme.windowWidth
         return sw
     }
     
