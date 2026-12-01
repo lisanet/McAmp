@@ -15,7 +15,7 @@ PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="McAmp"
 
 VERSION="${1:?Usage: scripts/create-dmg.sh <version> [path/to/Wamp.app]}"
-APP="${2:-$PROJECT_DIR/.build/DerivedData/Build/Products/Release/$APP_NAME.app}"
+APP=$(find "$PROJECT_DIR" -type d -name "$APP_NAME.app" | grep Release)
 
 if [ ! -d "$APP" ]; then
   echo "error: app bundle not found: $APP" >&2
