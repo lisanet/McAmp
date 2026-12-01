@@ -319,10 +319,40 @@ final class WindowDockingController {
             movingGroupInternally = false
             if let main = windows[.main] { lastMainOrigin = main.frame.origin }
         }
+        let effectiveDelta = draggedID == .main ? clampedDelta(for: delta) : delta
         for member in draggedGroup {
             guard let start = dragStartFrames[member], let window = windows[member] else { continue }
-            window.setFrameOrigin(NSPoint(x: start.minX + delta.x, y: start.minY + delta.y))
+            window.setFrameOrigin(NSPoint(x: start.minX + effectiveDelta.x, y: start.minY + effectiveDelta.y))
         }
+    }
+
+    /// Clamps an upward drag delta so that neither the main window nor any visible
+    /// docked window moves into the macOS menu bar while dragging the main window.
+    private func clampedDelta(for delta: NSPoint) -> NSPoint {
+        var effectiveDelta = delta
+        for member in draggedGroup {
+            guard let start = dragStartFrames[member], let window = windows[member] else { continue }
+            guard member == .main || (!isHiddenProvider(member) && window.isVisible) else { continue }
+            let proposed = start.offsetBy(dx: delta.x, dy: delta.y)
+            guard let targetScreen = screen(for: proposed, fallback: window.screen) else { continue }
+            let constrained = window.constrainFrameRect(proposed, to: targetScreen)
+            if constrained.minY < proposed.minY {
+                effectiveDelta.y = min(effectiveDelta.y, constrained.minY - start.minY)
+            }
+        }
+        return effectiveDelta
+    }
+
+    private func screen(for rect: NSRect, fallback: NSScreen?) -> NSScreen? {
+        let best = NSScreen.screens.max { a, b in
+            let areaA = a.frame.intersection(rect)
+            let areaB = b.frame.intersection(rect)
+            return (areaA.width * areaA.height) < (areaB.width * areaB.height)
+        }
+        if let best, !best.frame.intersection(rect).isEmpty {
+            return best
+        }
+        return fallback ?? NSScreen.main ?? NSScreen.screens.first
     }
 
     // Also handle AppDelegate / macOS moving the main window after initialization.
