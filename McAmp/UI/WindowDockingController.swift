@@ -332,12 +332,12 @@ final class WindowDockingController {
         var applied: CGFloat = delta.y
         
         for (window, start) in pairs {
-            // if dragging, the main player is always on screen
-            let maxY = window.screen!.visibleFrame.maxY
-            if window.frame.maxY + delta.y > maxY {
-                applied = maxY - window.frame.height - start.minY
+            if let maxY = window.screen?.visibleFrame.maxY {
+                if window.frame.maxY + delta.y > maxY {
+                    applied = maxY - window.frame.height - start.minY
+                }
+                if applied < minDeltaY { minDeltaY = applied }
             }
-            if applied < minDeltaY { minDeltaY = applied }
         }
         for (window, start) in pairs {
             window.setFrameOrigin(NSPoint(x: start.minX + delta.x, y: start.minY + minDeltaY))
