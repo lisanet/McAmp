@@ -2,37 +2,7 @@ import Cocoa
 import Combine
 import QuartzCore
 
-/// Base class for all Winamp panel windows (and the docking previews).
-///
-/// AppKit's default frame constraint pins a window's top edge at the bottom
-/// of the menu bar only WHILE the window still intersects the screen; a
-/// window requested entirely above the screen top escapes every constraint
-/// (verified empirically: clamp iff topEdge > visibleFrame.maxY AND
-/// bottomEdge < screen.frame.maxY). The docking controller moves group
-/// members with absolute origins (WindowDockingController.applyDelta) and
-/// resyncs them to the least motion actually applied — a member that slipped
-/// into that hole would break the resync and tear the group apart (panels
-/// jumping over or off-screen while the rest stops). Pinning the top edge
-/// unconditionally closes the hole: a member can never stop being clamped,
-/// so the group can only ever stop as a unit.
-class WinampDockWindow: NSWindow {
-    private var lastKnownScreen: NSScreen?
-
-    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        var rect = frameRect
-        // `to:` is passed as nil by setFrameOrigin, so resolve the reference
-        // screen ourselves; the last screen the window was associated with
-        // covers the window being temporarily off-screen.
-        let reference = screen ?? self.screen ?? lastKnownScreen ?? NSScreen.main
-        if let reference, rect.maxY > reference.visibleFrame.maxY {
-            rect.origin.y = reference.visibleFrame.maxY - rect.height
-        }
-        if let current = self.screen { lastKnownScreen = current }
-        return rect
-    }
-}
-
-private final class WinampAuxiliaryWindow: WinampDockWindow {
+private final class WinampAuxiliaryWindow: NSWindow {
     var onMouseDown: (() -> Void)?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -45,7 +15,7 @@ private final class WinampAuxiliaryWindow: WinampDockWindow {
     }
 }
 
-class MainWindow: WinampDockWindow {
+class MainWindow: NSWindow {
     // Keep these public properties unchanged so the rest of the application can
     // continue to bind to the same view instances.
     let mainPlayerView = MainPlayerView()
