@@ -319,9 +319,28 @@ final class WindowDockingController {
             movingGroupInternally = false
             if let main = windows[.main] { lastMainOrigin = main.frame.origin }
         }
-        for member in draggedGroup {
-            guard let start = dragStartFrames[member], let window = windows[member] else { continue }
-            window.setFrameOrigin(NSPoint(x: start.minX + delta.x, y: start.minY + delta.y))
+
+        let pairs = draggedGroup.compactMap { member -> (NSWindow, NSRect)? in
+            guard let start = dragStartFrames[member], let window = windows[member] else { return nil }
+            return (window, start)
+        }
+        applyClampedDelta(delta, to: pairs)
+    }
+
+    private func applyClampedDelta(_ delta: NSPoint, to pairs: [(NSWindow, NSRect)]) {
+        var minDeltaY: CGFloat = delta.y
+        var applied: CGFloat = delta.y
+        
+        for (window, start) in pairs {
+            // if dragging, the main player is always on screen
+            let maxY = window.screen!.visibleFrame.maxY
+            if window.frame.maxY + delta.y > maxY {
+                applied = maxY - window.frame.height - start.minY
+            }
+            if applied < minDeltaY { minDeltaY = applied }
+        }
+        for (window, start) in pairs {
+            window.setFrameOrigin(NSPoint(x: start.minX + delta.x, y: start.minY + minDeltaY))
         }
     }
 
