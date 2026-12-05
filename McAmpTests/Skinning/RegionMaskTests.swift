@@ -72,9 +72,12 @@ struct RegionMaskTests {
             images: [:],
             viscolors: PlaylistStyle.defaultViscolors,
             playlistStyle: .default,
-            mainWindowRegion: normal,
+            mainWindowRegion: normal, 
+            mainShadeRegion: normal,
             eqWindowRegion: eq,
+            eqShadeRegion: eq,
             plWindowRegion: pl,
+            plShadeRegion: pl,
             eqGraphLineColors: [],
             eqPreampLineColor: .green
         )

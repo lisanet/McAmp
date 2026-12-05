@@ -52,18 +52,27 @@ final class SkinParser {
 
         // region.txt — main and equalizer windows
         let mainregion: [[CGPoint]]?
+        let mainshade: [[CGPoint]]?
         let eqregion: [[CGPoint]]?
+        let eqshade: [[CGPoint]]?
         let plregion: [[CGPoint]]?
+        let plshade: [[CGPoint]]?
         if let regionData = entries["region.txt"],
            let text = String(data: regionData, encoding: .utf8)
               ?? String(data: regionData, encoding: .windowsCP1252) {
             mainregion = RegionParser.parseWindowRegion(text, window: "normal", windowHeight: WinampTheme.mainPlayerHeight)
+            mainshade = RegionParser.parseWindowRegion(text, window: "windowshade", windowHeight: WinampTheme.shadedHeight)
             eqregion = RegionParser.parseWindowRegion(text, window: "equalizer", windowHeight: WinampTheme.equalizerHeight)
+            eqshade = RegionParser.parseWindowRegion(text, window: "equalizerws", windowHeight: WinampTheme.shadedHeight)
             plregion = RegionParser.parseWindowRegion(text, window: "playlist", windowHeight: WinampTheme.playlistMinHeight)
+            plshade = RegionParser.parseWindowRegion(text, window: "playlistws", windowHeight: WinampTheme.shadedHeight)
         } else {
             mainregion = nil
+            mainshade = nil
             eqregion = nil
+            eqshade = nil
             plregion = nil
+            plshade = nil
         }
 
         // eqmain.bmp graph line colors
@@ -83,8 +92,11 @@ final class SkinParser {
             viscolors: viscolors,
             playlistStyle: playlistStyle,
             mainWindowRegion: mainregion,
+            mainShadeRegion: mainshade,
             eqWindowRegion: eqregion,
+            eqShadeRegion: eqshade,
             plWindowRegion: plregion,
+            plShadeRegion: plshade,
             eqGraphLineColors: eqGraphLines,
             eqPreampLineColor: eqPreampLine
         )

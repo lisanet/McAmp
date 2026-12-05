@@ -482,9 +482,9 @@ class MainWindow: NSWindow {
         mainPlayerView.onTogglePL = { [weak self] in self?.showPlaylist.toggle() }
     }
 
-    private func applyRegionMask(_ region: NSBezierPath?, isShaded: Bool, to view: NSView, in window: NSWindow) {
+    private func applyRegionMask(_ region: NSBezierPath?, to view: NSView, in window: NSWindow) {
         view.wantsLayer = true
-        if !isShaded, let region {
+        if let region {
             let mask = CAShapeLayer()
             mask.path = region.cgPath
             mask.fillColor = NSColor.black.cgColor
@@ -500,18 +500,18 @@ class MainWindow: NSWindow {
     }
 
     func applyMainRegionMaskFromCurrentSkin() {
+        let region = mainPlayerView.isShaded ? SkinManager.shared.currentSkin.mainShadeRegion : SkinManager.shared.currentSkin.mainWindowRegion
         applyRegionMask(
-            SkinManager.shared.currentSkin.mainWindowRegion,
-            isShaded: mainPlayerView.isShaded,
+            region,
             to: mainPlayerView,
             in: self
         )
     }
-
+    
     func applyEqRegionMaskFromCurrentSkin() {
+        let region = equalizerView.isShaded ? SkinManager.shared.currentSkin.eqShadeRegion : SkinManager.shared.currentSkin.eqWindowRegion
         applyRegionMask(
-            SkinManager.shared.currentSkin.eqWindowRegion,
-            isShaded: equalizerView.isShaded,
+            region,
             to: equalizerView,
             in: equalizerWindow
         )
@@ -519,9 +519,9 @@ class MainWindow: NSWindow {
 
     func applyPlRegionMaskFromCurrentSkin() {
         let size = NSSize(width: playlistLogicalWidth, height: playlistEffectiveHeight)
+        let region = playlistView.isShaded ? SkinManager.shared.currentSkin.plShadeRegion(for: size) : SkinManager.shared.currentSkin.plWindowRegion(for: size)
         applyRegionMask(
-            SkinManager.shared.currentSkin.plWindowRegion(for: size),
-            isShaded: playlistView.isShaded,
+            region,
             to: playlistView,
             in: playlistWindow
         )
