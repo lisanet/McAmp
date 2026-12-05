@@ -300,7 +300,7 @@ class MainPlayerView: NSView {
         miniSpectrum.frame = NSRect(x: 80, y: 4, width: 38, height: 6)
         miniSpectrum.spectrumType(type: .mini)
         miniSeekSlider.isHidden = false
-        miniSeekSlider.frame = NSRect(x: 227, y:4, width: 15, height: 7)
+        miniSeekSlider.frame = NSRect(x: 227, y:3, width: 15, height: 7)
     }
 
     /// Exact Winamp 2.x pixel coordinates, ported from Webamp's main-window.css.
