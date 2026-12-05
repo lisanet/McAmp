@@ -16,7 +16,7 @@ final class WinampTheme {
     static let shadedHeight: CGFloat = 14
     static let mainPlayerHeight: CGFloat = 116
     static let equalizerHeight: CGFloat = 116
-    static let playlistMinHeight: CGFloat = 232
+    static let playlistMinHeight: CGFloat = 116
     
     // MARK: - Composite Images, prerenderd, avoids scaling artifacts
     static var eqCompositeImage: NSImage?
