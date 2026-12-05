@@ -5,14 +5,14 @@ import CoreGraphics
 import Foundation
 
 enum RegionParser {
-    /// Parses region.txt [Normal] into one or more Y-flipped polygons — the union of
-    /// which forms the main window mask. `numpoints` is a comma-separated list of
-    /// vertex counts, one per polygon, and `pointlist` concatenates the polygons'
-    /// points in order. All other sections (WindowShade, Equalizer, etc.) are ignored.
-    /// Returns nil when [Normal] is absent or contains no valid polygon.
-    static func parseMainWindowRegion(_ text: String, windowHeight: CGFloat = 116) -> [[CGPoint]]? {
+    /// Parses a section from region.txt (e.g. "normal", "equalizer") into one or more
+    /// Y-flipped polygons — the union of which forms the window mask. `numpoints` is a
+    /// comma-separated list of vertex counts, one per polygon, and `pointlist` concatenates
+    /// the polygons' points in order.
+    /// Returns nil when the section is absent or contains no valid polygon.
+    static func parseWindowRegion(_ text: String, window: String, windowHeight: CGFloat = 116) -> [[CGPoint]]? {
         let ini = IniParser.parse(text)
-        guard let section = ini["normal"],
+        guard let section = ini[window.lowercased()],
               let numpointsStr = section["numpoints"],
               let pointlistStr = section["pointlist"] else { return nil }
 
@@ -42,5 +42,54 @@ enum RegionParser {
             cursor += count
         }
         return polygons.isEmpty ? nil : polygons
+    }
+
+    /// Stretches Y-flipped base-sized (`275 x 116`) playlist region polygons to `targetSize`
+    /// matching `PlaylistView`'s tiled layout:
+    /// - Top horizontal left row tile is `20` px wide, so left 20 px stay fixed
+    /// - Top horizontal middle tile is `100` px wide and starts at `87.5`. It moves dx/2 to stay in this wdth an in the middle of the title bar
+    ///   range has to be inside the tile so 87 to 188 is
+    /// - Bottom horizontal row left tile is `125` px wide, so left `125` px stay fixed (`x <= 125`); points further right (`x > 125`)
+    ///   shift right by `max(0, targetSize.width - 275)`.
+    /// - Vertical (AppKit bottom-up): top `20` px (`y >= baseSize.height - 20`) stay anchored
+    ///   to the top edge by shifting up by `max(0, targetSize.height - 116)`; points below stay
+    ///   anchored to the bottom edge.
+    static func stretchedPlaylistPolygons(
+        _ polygons: [[CGPoint]],
+        to targetSize: CGSize,
+        baseSize: CGSize = CGSize(width: WinampTheme.windowWidth, height: 116),
+        bottomFixedW: CGFloat = 125,
+        topRangeStart: CGFloat = 87,
+        topRangeEnd: CGFloat = 199,
+        topTileH: CGFloat = 20
+    ) -> [[CGPoint]] {
+        let dx = max(0, targetSize.width - baseSize.width)
+        let dy = max(0, targetSize.height - baseSize.height)
+        guard dx != 0 || dy != 0 else { return polygons }
+
+        let topFixedH = baseSize.height - topTileH
+        return polygons.map { poly in
+            poly.map { p in
+                var nx: CGFloat = 0
+                if p.y < topFixedH {
+                    // bottom row
+                    nx = p.x > bottomFixedW ? p.x + dx : p.x
+                } else {
+                    // middle tile only moves dx/2
+                    if p.x > topRangeStart && p.x < topRangeEnd {
+                        nx = p.x + (dx / 2)
+                    } else {
+                        nx = p.x > 20 ? p.x + dx : p.x
+                    }
+                }
+                // sides
+                let ny = p.y >= topFixedH ? p.y + dy : p.y
+                
+                return CGPoint(
+                    x: nx,
+                    y: ny
+                )
+            }
+        }
     }
 }

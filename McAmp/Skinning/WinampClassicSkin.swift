@@ -56,7 +56,21 @@ final class WinampClassicSkin: SkinProvider {
     var eqPreampLineColor: NSColor { model.eqPreampLineColor }
 
     var mainWindowRegion: NSBezierPath? {
-        guard let polygons = model.mainWindowRegion else { return nil }
+        Self.bezierPath(from: model.mainWindowRegion)
+    }
+
+    var eqWindowRegion: NSBezierPath? {
+        Self.bezierPath(from: model.eqWindowRegion)
+    }
+    
+    func plWindowRegion(for size: NSSize) -> NSBezierPath? {
+        guard let polygons = model.plWindowRegion else { return nil }
+        let stretched = RegionParser.stretchedPlaylistPolygons(polygons, to: size)
+        return Self.bezierPath(from: stretched)
+    }
+
+    private static func bezierPath(from polygons: [[CGPoint]]?) -> NSBezierPath? {
+        guard let polygons else { return nil }
         let path = NSBezierPath()
         for poly in polygons where poly.count >= 3 {
             path.move(to: poly[0])

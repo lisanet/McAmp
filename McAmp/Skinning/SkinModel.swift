@@ -18,6 +18,8 @@ struct SkinModel {
     /// Main window region — one or more Y-flipped polygons whose union forms the mask.
     /// nil if region.txt or its [Normal] section is absent.
     let mainWindowRegion: [[CGPoint]]?
+    let eqWindowRegion: [[CGPoint]]?
+    let plWindowRegion: [[CGPoint]]?
 
     /// 19 colors sampled from eqmain.bmp vertical strip at x=115, y=294..312 —
     /// one per pixel row of the 19px-tall EQ response curve (top = +12 dB, bottom = −12 dB).

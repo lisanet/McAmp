@@ -50,14 +50,20 @@ final class SkinParser {
             playlistStyle = .default
         }
 
-        // region.txt — main window only
-        let region: [[CGPoint]]?
+        // region.txt — main and equalizer windows
+        let mainregion: [[CGPoint]]?
+        let eqregion: [[CGPoint]]?
+        let plregion: [[CGPoint]]?
         if let regionData = entries["region.txt"],
            let text = String(data: regionData, encoding: .utf8)
               ?? String(data: regionData, encoding: .windowsCP1252) {
-            region = RegionParser.parseMainWindowRegion(text, windowHeight: 116)
+            mainregion = RegionParser.parseWindowRegion(text, window: "normal", windowHeight: WinampTheme.mainPlayerHeight)
+            eqregion = RegionParser.parseWindowRegion(text, window: "equalizer", windowHeight: WinampTheme.equalizerHeight)
+            plregion = RegionParser.parseWindowRegion(text, window: "playlist", windowHeight: WinampTheme.playlistMinHeight)
         } else {
-            region = nil
+            mainregion = nil
+            eqregion = nil
+            plregion = nil
         }
 
         // eqmain.bmp graph line colors
@@ -76,7 +82,9 @@ final class SkinParser {
             images: images,
             viscolors: viscolors,
             playlistStyle: playlistStyle,
-            mainWindowRegion: region,
+            mainWindowRegion: mainregion,
+            eqWindowRegion: eqregion,
+            plWindowRegion: plregion,
             eqGraphLineColors: eqGraphLines,
             eqPreampLineColor: eqPreampLine
         )

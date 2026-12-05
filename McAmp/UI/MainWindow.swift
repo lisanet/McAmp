@@ -53,42 +53,21 @@ class MainWindow: NSWindow {
         let sh = (WinampTheme.mainPlayerHeight * WinampTheme.scale).rounded() * h / WinampTheme.mainPlayerHeight
         return sh
     }
-    
-    private func applyPlaylistGeometry(keepingTopLeft: Bool) {
-        let height = playlistEffectiveHeight
-        let size = NSSize(width: Self.scaledWidth(w: playlistLogicalWidth),
-                          height: Self.scaledHeight(h: height))
-        
-        if keepingTopLeft {
-                dockingController.resizeKeepingTopLeft(.playlist, to: size)
-            } else {
-                playlistWindow.setFrame(NSRect(origin: playlistWindow.frame.origin, size: size), display: false)
-            }
-
-        if let container = playlistWindow.contentView {
-            container.frame = NSRect(origin: .zero, size: size)
-            container.setBoundsSize(NSSize(width: playlistLogicalWidth, height: height))
-            playlistView.frame = container.bounds
-            playlistView.updateLogicalSize(width: playlistLogicalWidth, height: height)
-            playlistView.needsLayout = true
-            playlistView.needsDisplay = true
-        }
-    }
 
     func setPlaylistLogicalSize(width: CGFloat, height: CGFloat) {
         guard width != playlistLogicalWidth || height != playlistLogicalHeight else { return }
         playlistLogicalWidth = width
         playlistLogicalHeight = height
-        applyPlaylistGeometry(keepingTopLeft: true)
+        applyPlaylistShadeState()
     }
 
-    private func applyShadeState(id: DockWindowID, window: NSWindow, view: NSView, logicalHeight: CGFloat) {
-        let size = NSSize(width: Self.scaledWidth(w: WinampTheme.windowWidth),
+    private func applyShadeState(id: DockWindowID, window: NSWindow, view: NSView, logicalWidth: CGFloat, logicalHeight: CGFloat) {
+        let size = NSSize(width: Self.scaledWidth(w: logicalWidth),
                           height: Self.scaledHeight(h: logicalHeight))
         dockingController.resizeKeepingTopLeft(id, to: size)
 
         if let container = window.contentView {
-            container.setBoundsSize(NSSize(width: WinampTheme.windowWidth, height: logicalHeight))
+            container.setBoundsSize(NSSize(width: logicalWidth, height: logicalHeight))
             view.frame = container.bounds
         }
         view.needsLayout = true
@@ -96,39 +75,34 @@ class MainWindow: NSWindow {
     }
 
     private func applyMainShadeState() {
-        applyShadeState(id: .main, window: self, view: mainPlayerView, logicalHeight: mainLogicalHeight)
-        applyRegionMaskFromCurrentSkin()
+        applyShadeState(id: .main, window: self, view: mainPlayerView, logicalWidth: WinampTheme.windowWidth, logicalHeight: mainLogicalHeight)
+        applyMainRegionMaskFromCurrentSkin()
     }
 
     private func applyEqShadeState() {
-        applyShadeState(id: .equalizer, window: equalizerWindow, view: equalizerView, logicalHeight: eqLogicalHeight)
+        applyShadeState(id: .equalizer, window: equalizerWindow, view: equalizerView, logicalWidth: WinampTheme.windowWidth, logicalHeight: eqLogicalHeight)
+        applyEqRegionMaskFromCurrentSkin()
     }
     
     private func applyPlaylistShadeState() {
-        applyPlaylistGeometry(keepingTopLeft: true)
+        applyShadeState(id: .playlist, window: playlistWindow, view: playlistView, logicalWidth: playlistLogicalWidth, logicalHeight: playlistEffectiveHeight)
+        playlistView.updateLogicalSize(width: playlistLogicalWidth, height: playlistEffectiveHeight)
+        applyPlRegionMaskFromCurrentSkin()
     }
     
     private func applyAllWindowScales() {
         let previousFrames = dockingController.windowFrames()
         let previousScale = appliedWindowScale
         let scale = WinampTheme.scale
-        for (window, view, width, height) in [
-            (self as NSWindow, mainPlayerView as NSView, WinampTheme.windowWidth, mainLogicalHeight),
-            (equalizerWindow as NSWindow, equalizerView as NSView, WinampTheme.windowWidth, eqLogicalHeight)
-        ] {
-            let old = window.frame
-            let size = NSSize(width: Self.scaledWidth(w: width), height: Self.scaledHeight(h: height))
-            window.setFrame(NSRect(x: old.minX, y: old.maxY - size.height,
-                                   width: size.width, height: size.height), display: true)
-            if let container = window.contentView {
-                container.setBoundsSize(NSSize(width: width, height: height))
-                view.frame = container.bounds
-                view.needsLayout = true
-            }
-        }
-        applyPlaylistGeometry(keepingTopLeft: true)
+        
+        applyShadeState(id: .main, window: self, view: mainPlayerView, logicalWidth: WinampTheme.windowWidth, logicalHeight: mainLogicalHeight)
+        applyShadeState(id: .equalizer, window: equalizerWindow, view: equalizerView, logicalWidth: WinampTheme.windowWidth, logicalHeight: eqLogicalHeight)
+        applyShadeState(id: .playlist, window: playlistWindow, view: playlistView, logicalWidth: playlistLogicalWidth, logicalHeight: playlistEffectiveHeight)
+        playlistView.updateLogicalSize(width: playlistLogicalWidth, height: playlistEffectiveHeight)
+
         dockingController.repositionAfterScale(from: previousFrames, ratio: scale / previousScale)
         appliedWindowScale = scale
+        applyRegionMaskFromCurrentSkin()
     }
 
     var showEqualizer: Bool = true {
@@ -137,6 +111,7 @@ class MainWindow: NSWindow {
             if showEqualizer {
                 dockingController.show(.equalizer)
                 equalizerWindow.order(.below, relativeTo: windowNumber)
+                applyEqRegionMaskFromCurrentSkin()
                 bringAllWindowsToFront(prioritizing: self)
             } else {
                 dockingController.hide(.equalizer)
@@ -152,6 +127,7 @@ class MainWindow: NSWindow {
                 dockingController.show(.playlist)
                 let anchor = showEqualizer ? equalizerWindow.windowNumber : windowNumber
                 playlistWindow.order(.below, relativeTo: anchor)
+                applyPlRegionMaskFromCurrentSkin()
                 bringAllWindowsToFront(prioritizing: self)
             } else {
                 dockingController.hide(.playlist)
@@ -191,7 +167,6 @@ class MainWindow: NSWindow {
         let mainHeight = WinampTheme.mainPlayerHeight
         let eqHeight = WinampTheme.equalizerHeight
         let playlistHeight = WinampTheme.playlistMinHeight
-        // let scaledWidth = (logicalWidth * s).rounded()
 
         func makeAuxWindow(height: CGFloat) -> WinampAuxiliaryWindow {
             let rect = NSRect(x: 0, y: 0,
@@ -304,7 +279,7 @@ class MainWindow: NSWindow {
 
          applyMainShadeState()
          applyEqShadeState()
-         applyPlaylistGeometry(keepingTopLeft: true)
+         applyPlaylistShadeState()
 
         let restored = dockingController.restoreLayout(layout)
         if restored {
@@ -507,20 +482,54 @@ class MainWindow: NSWindow {
         mainPlayerView.onTogglePL = { [weak self] in self?.showPlaylist.toggle() }
     }
 
-    func applyRegionMaskFromCurrentSkin() {
-        mainPlayerView.wantsLayer = true
-        if !mainPlayerView.isShaded, let region = SkinManager.shared.currentSkin.mainWindowRegion {
+    private func applyRegionMask(_ region: NSBezierPath?, isShaded: Bool, to view: NSView, in window: NSWindow) {
+        view.wantsLayer = true
+        if !isShaded, let region {
             let mask = CAShapeLayer()
             mask.path = region.cgPath
             mask.fillColor = NSColor.black.cgColor
-            mask.contentsScale = backingScaleFactor
-            mainPlayerView.layer?.mask = mask
-            isOpaque = false
-            backgroundColor = .clear
+            mask.contentsScale = window.backingScaleFactor
+            view.layer?.mask = mask
+            window.isOpaque = false
+            window.backgroundColor = .clear
         } else {
-            mainPlayerView.layer?.mask = nil
-            isOpaque = true
+            view.layer?.mask = nil
+            window.isOpaque = true
         }
-        invalidateShadow()
+        window.invalidateShadow()
+    }
+
+    func applyMainRegionMaskFromCurrentSkin() {
+        applyRegionMask(
+            SkinManager.shared.currentSkin.mainWindowRegion,
+            isShaded: mainPlayerView.isShaded,
+            to: mainPlayerView,
+            in: self
+        )
+    }
+
+    func applyEqRegionMaskFromCurrentSkin() {
+        applyRegionMask(
+            SkinManager.shared.currentSkin.eqWindowRegion,
+            isShaded: equalizerView.isShaded,
+            to: equalizerView,
+            in: equalizerWindow
+        )
+    }
+
+    func applyPlRegionMaskFromCurrentSkin() {
+        let size = NSSize(width: playlistLogicalWidth, height: playlistEffectiveHeight)
+        applyRegionMask(
+            SkinManager.shared.currentSkin.plWindowRegion(for: size),
+            isShaded: playlistView.isShaded,
+            to: playlistView,
+            in: playlistWindow
+        )
+    }
+
+    func applyRegionMaskFromCurrentSkin() {
+        applyMainRegionMaskFromCurrentSkin()
+        applyEqRegionMaskFromCurrentSkin()
+        applyPlRegionMaskFromCurrentSkin()
     }
 }

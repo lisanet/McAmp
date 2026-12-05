@@ -15,4 +15,6 @@ protocol SkinProvider: AnyObject {
     var eqGraphLineColors: [NSColor] { get }
     var eqPreampLineColor: NSColor { get }
     var mainWindowRegion: NSBezierPath? { get }
+    var eqWindowRegion: NSBezierPath? { get }
+    func plWindowRegion(for size: NSSize) -> NSBezierPath?
 }
