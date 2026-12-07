@@ -150,12 +150,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await handleOpenURLs(urls) }
     }
 
-    /// Route incoming URLs. `.cue` files expand into virtual tracks via
-    /// `PlaylistManager.addCueSheet`. `.m3u`/`.m3u8` playlists are appended
-    /// via `PlaylistManager.addM3U`, with a summary alert if any referenced
-    /// files are missing. Folders are recursively scanned. Everything else
-    /// falls through to `addURLs`. This method is the single routing entry
-    /// point — both `application(_:open:)` and drag-drop go through here.
+    /// Route incoming URLs. `.wsz` files are applied as skins. `.cue` files
+    /// expand into virtual tracks via `PlaylistManager.addCueSheet`.
+    /// `.m3u`/`.m3u8` playlists are appended via `PlaylistManager.addM3U`,
+    /// with a summary alert if any referenced files are missing. Folders are
+    /// recursively scanned. Everything else falls through to `addURLs`.
+    /// This method is the single routing entry point — both
+    /// `application(_:open:)` and drag-drop go through here.
     @MainActor
     func handleOpenURLs(_ urls: [URL]) async {
         var passthrough: [URL] = []
@@ -169,6 +170,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 continue
             }
             switch ext {
+            case "wsz":
+                await applySkin(from: url)
             case "cue":
                 do {
                     try await playlistManager.addCueSheet(url: url)
@@ -541,21 +544,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         
         Task { @MainActor [weak self] in
-            do {
-                try await SkinManager.shared.loadSkin(from: url)
-                guard let self else { return }
-                var state = self.stateManager.loadAppState()
-                state.skinPath = url.path
-                self.stateManager.saveAppState(state)
-                self.mainWindow.recalculateSize()
-                self.mainWindow.applyRegionMaskFromCurrentSkin()
-            } catch {
-                let alert = NSAlert()
-                alert.messageText = "Failed to load skin"
-                alert.informativeText = error.localizedDescription
-                alert.runModal()
-            }
+            await self?.applySkin(from: url)
         }
+    }
+
+    /// Applies a skin file, persists the choice, and refreshes all skinned
+    /// windows. Shared by the "Load Skin…" menu item and skin files opened
+    /// from Finder (double-click on a `.wsz`), so both entry points behave
+    /// identically.
+    @MainActor
+    private func applySkin(from url: URL) async {
+        do {
+            try await SkinManager.shared.loadSkin(from: url)
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Failed to load skin"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+            return
+        }
+        var state = stateManager.loadAppState()
+        state.skinPath = url.path
+        stateManager.saveAppState(state)
+        mainWindow.recalculateSize()
+        mainWindow.applyRegionMaskFromCurrentSkin()
     }
 
 
