@@ -64,6 +64,59 @@ struct RegionMaskTests {
         #expect(eq == normal)
     }
 
+    @Test func multiPolygonRegionFormatParsesAllPolygons() {
+        // Multi-polygon format: points are comma-separated within a polygon and
+        // polygons are separated by spaces (Winamp region.txt allows both delimiters).
+        let multiPoly = """
+        [Normal]
+        NumPoints=4,4,4
+        PointList=0,0,275,0,275,113,0,113 20,112,60,112,60,116,20,116 215,112,255,112,255,116,215,116
+        """
+
+        let parsed = RegionParser.parseWindowRegion(multiPoly, window: "normal", windowHeight: 116)
+        #expect(parsed?.count == 3)
+        // Y-flipped: Winamp y=0 (top) maps to macOS y=116, y=113 maps to y=3, y=116 maps to y=0.
+        #expect(parsed?[0] == [
+            CGPoint(x: 0, y: 116),
+            CGPoint(x: 275, y: 116),
+            CGPoint(x: 275, y: 3),
+            CGPoint(x: 0, y: 3),
+        ])
+        #expect(parsed?[1] == [
+            CGPoint(x: 20, y: 4),
+            CGPoint(x: 60, y: 4),
+            CGPoint(x: 60, y: 0),
+            CGPoint(x: 20, y: 0),
+        ])
+        #expect(parsed?[2] == [
+            CGPoint(x: 215, y: 4),
+            CGPoint(x: 255, y: 4),
+            CGPoint(x: 255, y: 0),
+            CGPoint(x: 215, y: 0),
+        ])
+    }
+
+    @Test func multiPolygonAndSinglePolygonFormatsParseIdentically() {
+        // The same geometry written in both delimiter styles must yield the same polygons:
+        // the parser flattens all delimiters into one coordinate stream.
+        let singleStyle = """
+        [Normal]
+        NumPoints=4,4,4
+        PointList=0,0, 275,0, 275,113, 0,113, 20,112, 60,112, 60,116, 20,116, 215,112, 255,112, 255,116, 215,116,
+        """
+        let multiStyle = """
+        [Normal]
+        NumPoints=4,4,4
+        PointList=0,0,275,0,275,113,0,113 20,112,60,112,60,116,20,116 215,112,255,112,255,116,215,116
+        """
+
+        let a = RegionParser.parseWindowRegion(singleStyle, window: "normal", windowHeight: 116)
+        let b = RegionParser.parseWindowRegion(multiStyle, window: "normal", windowHeight: 116)
+        #expect(a != nil)
+        #expect(a == b)
+        #expect(a?.count == 3)
+    }
+
     @Test func classicSkinBuildsEqMainAndStretchedPlaylistBezierPaths() {
         let normal = RegionParser.parseWindowRegion(Self.sampleRegionTxt, window: "normal", windowHeight: 116)
         let eq = RegionParser.parseWindowRegion(Self.sampleRegionTxt, window: "equalizer", windowHeight: 116)

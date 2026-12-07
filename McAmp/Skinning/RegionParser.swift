@@ -21,16 +21,22 @@ enum RegionParser {
             .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
         guard !counts.isEmpty else { return nil }
 
-        let coords = pointlistStr
-            .split(whereSeparator: { $0.isWhitespace })
-            .compactMap { (token: Substring) -> CGPoint? in
-                let parts = token.split(separator: ",")
-                guard parts.count == 2,
-                      let x = Double(parts[0]),
-                      let y = Double(parts[1]) else { return nil }
-                // Y-flip: Winamp Y=0 is top, macOS Y=0 is bottom
-                return CGPoint(x: x, y: windowHeight - y)
-            }
+        // PointList is a flat stream of coordinates delimited by commas, whitespace, or both.
+        // Single-polygon regions write "x,y, x,y, ..." and multi-polygon regions separate points
+        // with commas and polygons with spaces, so we can't treat whitespace as the pair delimiter.
+        // Flatten the entire list into numbers, then pair them positionally.
+        let numbers = pointlistStr
+            .split(whereSeparator: { $0 == "," || $0.isWhitespace })
+            .compactMap { Double($0) }
+
+        var coords: [CGPoint] = []
+        coords.reserveCapacity(numbers.count / 2)
+        var i = 0
+        while i + 1 < numbers.count {
+            // Y-flip: Winamp Y=0 is top, macOS Y=0 is bottom
+            coords.append(CGPoint(x: numbers[i], y: windowHeight - numbers[i + 1]))
+            i += 2
+        }
 
         var polygons: [[CGPoint]] = []
         var cursor = 0
