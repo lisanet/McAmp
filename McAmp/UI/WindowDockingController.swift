@@ -40,6 +40,9 @@ final class WindowDockingController {
     }
 
     private let snapDistance: CGFloat = 50
+    /// The mouse must travel this far before the blue preview frame shows up,
+    /// so that a plain click on the title bar does not flash the outline.
+    private let dragPreviewThreshold: CGFloat = 3
     private var windows: [DockWindowID: NSWindow] = [:]
     private var parent: [DockWindowID: DockWindowID] = [:]
     private var draggedID: DockWindowID?
@@ -48,6 +51,9 @@ final class WindowDockingController {
     private var draggedGroup = Set<DockWindowID>()
     private var previews: [DockWindowID: DockPreviewWindow] = [:]
     private var currentSnap: SnapCandidate?
+    /// True once the pointer has travelled far enough to count as a real drag.
+    /// Latches on so the blue outline stays visible for the rest of the gesture.
+    private var dragInProgress = false
     private var mainMoveObserver: NSObjectProtocol?
     private var lastMainOrigin: NSPoint = .zero
     private var movingGroupInternally = false
@@ -194,6 +200,7 @@ final class WindowDockingController {
     func beginDragging(_ id: DockWindowID, mouseLocation: NSPoint) {
         guard draggedID == nil, windows[id] != nil else { return }
         draggedID = id
+        dragInProgress = false
         dragStartMouse = mouseLocation
         draggedGroup = descendants(of: id).union([id])
         dragStartFrames = Dictionary(uniqueKeysWithValues: draggedGroup.compactMap { member in
@@ -204,14 +211,9 @@ final class WindowDockingController {
         // Main player drags the REAL windows, live. No outline.
         if id == .main { return }
 
-        // A dragged EQ+playlist group needs an outline for BOTH windows.
-        for member in draggedGroup {
-            guard windows[member]?.isVisible == true, let frame = dragStartFrames[member] else { continue }
-            let preview = DockPreviewWindow(frame: frame)
-            preview.level = windows[member]?.level ?? .normal
-            preview.orderFront(nil)
-            previews[member] = preview
-        }
+        // Panels stay inert until the pointer actually leaves the click site
+        // (see dragPreviewThreshold), so a stray tap never flashes the
+        // outline. The outlines are created lazily in updateDragging.
     }
 
     func updateDragging(mouseLocation: NSPoint) {
@@ -224,11 +226,32 @@ final class WindowDockingController {
             return
         }
 
+        // A click alone must not summon the outline: require a little travel
+        // first. Once the threshold is passed the drag stays armed until release.
+        if hypot(rawDelta.x, rawDelta.y) >= dragPreviewThreshold {
+            dragInProgress = true
+        }
+        guard dragInProgress else { return }
+
+        showDragPreviews()
+
         currentSnap = bestSnap(rawDelta: rawDelta)
         let delta = currentSnap?.delta ?? rawDelta
         for member in draggedGroup {
             guard let start = dragStartFrames[member] else { continue }
             previews[member]?.setFrameOrigin(NSPoint(x: start.minX + delta.x, y: start.minY + delta.y))
+        }
+    }
+
+    /// Creates the blue outline for the dragged group. A dragged EQ+playlist
+    /// group needs an outline for BOTH windows.
+    private func showDragPreviews() {
+        for member in draggedGroup where previews[member] == nil {
+            guard windows[member]?.isVisible == true, let frame = dragStartFrames[member] else { continue }
+            let preview = DockPreviewWindow(frame: frame)
+            preview.level = windows[member]?.level ?? .normal
+            preview.orderFront(nil)
+            previews[member] = preview
         }
     }
 
@@ -400,6 +423,7 @@ final class WindowDockingController {
         draggedID = nil
         draggedGroup.removeAll()
         dragStartFrames.removeAll()
+        dragInProgress = false
         currentSnap = nil
     }
     
