@@ -289,9 +289,11 @@ class PlaylistView: NSView {
     
     private func layoutShaded() {
         bodyViews.forEach { $0.isHidden = true }
-        let rightReserved: CGFloat = 31
+        /// original coords are: lcd start x=5,  reserved for controls = 30, add 1 px space at eachside -> width = 238
+        let startx: CGFloat = 6
+        let w: CGFloat = 238
         titleBarButtons.frame = NSRect(x: 0, y: bounds.height - 14, width: bounds.width, height: 14)
-        shadedLCD.frame = NSRect(x: 6 , y: 0,width: max(0, bounds.width - 6 - rightReserved), height: bounds.height)
+        shadedLCD.frame = NSRect(x: startx , y: 0, width: w, height: bounds.height)
         shadedLCD.isScrolling = true
         shadedLCD.isHidden = false
     }
