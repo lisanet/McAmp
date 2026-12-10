@@ -180,7 +180,7 @@ class MainWindow: NSWindow {
             )
             window.isMovableByWindowBackground = false
             window.isOpaque = true
-            window.hasShadow = true
+            window.hasShadow = false
             window.isReleasedWhenClosed = false
             window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             return window
@@ -219,7 +219,7 @@ class MainWindow: NSWindow {
         isMovableByWindowBackground = false
         level = .normal
         isOpaque = true
-        hasShadow = true
+        hasShadow = false
         isReleasedWhenClosed = false
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
 
