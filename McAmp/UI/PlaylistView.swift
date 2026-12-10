@@ -18,7 +18,6 @@ class PlaylistView: NSView {
     private var cancellables = Set<AnyCancellable>()
     private var skinObserver: AnyCancellable?
     private weak var playlistManager: PlaylistManager?
-    private var lastColumnWidth: CGFloat = 0
     private var dragOrigin: NSPoint?
     var onResizeBegan: (() -> (CGFloat, CGFloat, CGFloat))?
     var onResizeChanged: ((CGFloat, CGFloat) -> Void)?
@@ -324,10 +323,16 @@ class PlaylistView: NSView {
         )
 
         // Native scroller is hidden in skinned mode — full column width.
+        // Compare against the column's actual width instead of a shadow
+        // variable: the row views bake the column width into their label
+        // frames at build time, so a desync between bookkeeping value and
+        // real column width would silently leave rows laid out for a stale
+        // width until the next reloadData (observed as durations jumping a
+        // couple of pixels after the first playback start following a
+        // shade->unshade switch).
         let newWidth = scrollView.frame.width - 2
-        tableView.tableColumns.first?.width = newWidth
-        if abs(newWidth - lastColumnWidth) > 0.5 {
-            lastColumnWidth = newWidth
+        if let column = tableView.tableColumns.first, abs(column.width - newWidth) > 0.5 {
+            column.width = newWidth
             tableView.reloadData()
         }
 
@@ -747,6 +752,9 @@ extension PlaylistView: NSTableViewDataSource, NSTableViewDelegate {
         numLabel.sizeToFit()
         let numWidth = numLabel.frame.width
         numLabel.frame = NSRect(x: 0, y: yOffset, width: numWidth, height: textH)
+        // Pin to the left edge so the label survives cell resizes without a
+        // full rebuild instead of keeping stale coordinates.
+        numLabel.autoresizingMask = [.maxXMargin]
         cell.addSubview(numLabel)
 
         // Duration
@@ -761,6 +769,9 @@ extension PlaylistView: NSTableViewDataSource, NSTableViewDelegate {
         let durWidth = durLabel.frame.width + 3
         let rightMargin: CGFloat = 1
         durLabel.frame = NSRect(x: cellW - durWidth - rightMargin, y: yOffset, width: durWidth, height: textH)
+        // Mirror the manual right-margin placement via autoresizing: stays
+        // glued to the cell's right edge when the column width changes.
+        durLabel.autoresizingMask = [.minXMargin]
         cell.addSubview(durLabel)
 
         // Track name
@@ -772,6 +783,7 @@ extension PlaylistView: NSTableViewDataSource, NSTableViewDelegate {
         nameLabel.drawsBackground = false
         nameLabel.lineBreakMode = .byTruncatingTail
         nameLabel.frame = NSRect(x: nameX, y: yOffset, width: cellW - nameX - durWidth - rightMargin - 4, height: textH)
+        nameLabel.autoresizingMask = [.width]
         cell.addSubview(nameLabel)
 
         return cell
