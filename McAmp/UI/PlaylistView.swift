@@ -37,7 +37,9 @@ class PlaylistView: NSView {
         didSet { shadedLCD.text = nowPlayingText }
     }
     var nowPlayingDuration: String = "" {
-        didSet { needsDisplay = true }
+        didSet {
+            shadedLCD.duration = nowPlayingDuration
+        }
     }
     private var playingTime: String = "     "
     var nowPlayingTime: TimeInterval = 0 {

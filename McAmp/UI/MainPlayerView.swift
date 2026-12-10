@@ -542,7 +542,7 @@ class MainPlayerView: NSView {
                 newText = track.displayTitle
             }
         } else {
-            newText = "\(track.displayTitle) (\(track.formattedDuration))"
+            newText = "\(track.displayTitle)"
         }
         if lcdDisplay.text != newText { lcdDisplay.text = newText }
         playlistView?.nowPlayingText = newText

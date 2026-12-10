@@ -9,6 +9,12 @@ class LCDDisplay: NSView {
             needsDisplay = true
         }
     }
+    var duration: String = "" {
+        didSet {
+            guard duration != oldValue else { return }
+            needsDisplay = true
+        }
+    }
     var isScrolling = true
 
     private var textSheet: NSImage?
@@ -19,6 +25,10 @@ class LCDDisplay: NSView {
     private let framesPerSecond: TimeInterval = 30
     private let scrollSpeed: CGFloat = 0.5
     private let separator = "   ***   "
+    /// Fixed band on the right edge of the LCD reserved for the duration display.
+    private let durationZoneWidth: CGFloat = 30
+    /// Usable width for the scrolling title, i.e. the display minus the duration band.
+    private var textZoneWidth: CGFloat { max(0, bounds.width - durationZoneWidth) }
     private var titleWidth: CGFloat = 0
     private var cycleText: String = ""
     private var cycleWidth: CGFloat = 0
@@ -91,7 +101,7 @@ class LCDDisplay: NSView {
     private func startScrolling() {
         let timer = Timer(timeInterval: 1.0 / framesPerSecond, repeats: true) { [weak self] _ in
             guard let self = self, self.isScrolling, !self.text.isEmpty,
-                  self.overlayText == nil, self.titleWidth > self.bounds.width
+                  self.overlayText == nil, self.titleWidth > self.textZoneWidth
             else { return }
 
             if self.pauseTicksRemaining > 0 {
@@ -125,15 +135,34 @@ class LCDDisplay: NSView {
         guard !text.isEmpty else { return }
         NSGraphicsContext.current?.imageInterpolation = .none
 
-        if titleWidth <= bounds.width || !isScrolling {
+        if titleWidth <= textZoneWidth || !isScrolling {
             renderedTitle?.draw(at: NSPoint(x: 2, y: y), from: .zero, operation: .sourceOver, fraction: 1.0)
         } else {
+            // Clip to the title zone so scrolling glyphs never slip under the
+            // duration digits drawn in the reserved band on the right.
+            let cg = NSGraphicsContext.current?.cgContext
+            cg?.saveGState()
+            cg?.addRect(CGRect(x: 0, y: 0, width: textZoneWidth, height: bounds.height))
+            cg?.clip()
             var startX = 2.0 - scrollOffset
-            while startX < bounds.width {
+            while startX < textZoneWidth {
                 renderedCycle?.draw(at: NSPoint(x: startX, y: y), from: .zero, operation: .sourceOver, fraction: 1.0)
                 startX += cycleWidth
             }
+            cg?.restoreGState()
         }
+
+        drawDuration(at: y)
+    }
+
+    /// Draws the duration right-aligned inside the reserved band on the right
+    /// edge. Overlong values are cut off at the view border rather than
+    /// spilling into the scrolling-title zone.
+    private func drawDuration(at y: CGFloat) {
+        guard !duration.isEmpty, let sheet = textSheet else { return }
+        var x = bounds.width - textWidth(duration)
+        x = max(x, textZoneWidth)
+        TextSpriteRenderer.draw(duration, at: NSPoint(x: x, y: y), sheet: sheet)
     }
 
     deinit {
