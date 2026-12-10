@@ -25,6 +25,9 @@ xcuserdata/
 # Packaged DMGs (scripts/create-dmg.sh)
 release/
 
+#skins
+skins/
+
 # App bundles & symbols
 *.app
 *.ipa
