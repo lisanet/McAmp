@@ -570,7 +570,7 @@ class AudioEngine: ObservableObject {
     // MARK: - Time Updates
     private func startTimeUpdates() {
         stopTimeUpdates()
-        timeUpdateTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        timeUpdateTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             self?.updateCurrentTime()
         }
     }
@@ -584,7 +584,7 @@ class AudioEngine: ObservableObject {
         guard isPlaying,
               let nodeTime = playerNode.lastRenderTime,
               let playerTime = playerNode.playerTime(forNodeTime: nodeTime) else { return }
-        currentTime = Double(seekFrame + playerTime.sampleTime) / audioSampleRate
+        currentTime = (Double(seekFrame + playerTime.sampleTime) / audioSampleRate).rounded()
     }
 
     // MARK: - Spectrum Tap
