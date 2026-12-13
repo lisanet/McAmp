@@ -288,7 +288,8 @@ class PlaylistManager: ObservableObject {
         var result: [Track] = []
         var missing = 0
         for entry in entries {
-            if let scheme = entry.url.scheme?.lowercased(), scheme == "http" || scheme == "https" {
+            switch entry.url.scheme?.lowercased() {
+            case "http", "https":
                 result.append(
                     Track(
                         url: entry.url,
@@ -305,15 +306,16 @@ class PlaylistManager: ObservableObject {
                         channels: 2
                     )
                 )
-                continue
+            case "smb":
+                result.append(await Track.fromSMB(entry.url))
+            default:
+                guard FileManager.default.fileExists(atPath: entry.url.path)
+                else {
+                    missing += 1
+                    continue
+                }
+                result.append(await Track.fromURL(entry.url))
             }
-
-            guard FileManager.default.fileExists(atPath: entry.url.path)
-            else {
-                missing += 1
-                continue
-            }
-            result.append(await Track.fromURL(entry.url))
         }
         return (result, missing)
     }
@@ -568,12 +570,37 @@ class PlaylistManager: ObservableObject {
     }
 
     // MARK: - Saved Playlists
-    func savePlaylist(name: String, to directory: URL) {
-        let fileURL = directory.appendingPathComponent("\(name).json")
-        let urls = tracks.map { $0.url.path }
-        if let data = try? JSONEncoder().encode(urls) {
-            try? data.write(to: fileURL)
+    
+    /// Re-reads the SMB tracks of a saved playlist, then adds the result via
+    /// the normal `addTracks` (autoplay / currentIndex logic unchanged).
+    func addSavedTracks(_ saved: [Track]) async {
+        var loaded: [Track] = []
+        loaded.reserveCapacity(saved.count)
+        for track in saved {
+            loaded.append(await Self.reloaded(track))
         }
+        addTracks(loaded)
+    }
+
+    private static func reloaded(_ track: Track) async -> Track {
+        // Local files and radio streams: keep the saved entry (tags, radio title, CUE data).
+        guard let smb = track.smbURL else { return track }
+
+        // Mounts the share when needed and reads the tags. After the first failed
+        // mount, further tracks of the same share fail fast (SMBMount failure memory).
+        let fresh = await Track.fromSMB(smb)
+
+        // Mount failed: fromSMB returned a placeholder with the smb:// URL.
+        // Keep the saved entry so good metadata isn't overwritten.
+        guard fresh.url.isFileURL else { return track }
+
+        // CUE track: the probe describes the whole album file, so only take over the path.
+        if track.isCueVirtual {
+            var updated = track
+            updated.url = fresh.url
+            return updated
+        }
+        return fresh
     }
 
     func loadPlaylist(from fileURL: URL) async {
@@ -591,6 +618,8 @@ class PlaylistManager: ObservableObject {
             lines.append("#EXTINF:\(Int(track.duration.rounded())),\(track.displayTitle)")
             if track.isStream {
                 lines.append(track.url.absoluteString)
+            } else if let smb = track.smbURL ?? SMBMount.smbURL(forLocalFile: track.url) {
+                lines.append(smb.absoluteString)       // smb://host/share/path, percent-encoded
             } else {
                 lines.append(track.url.path)
             }

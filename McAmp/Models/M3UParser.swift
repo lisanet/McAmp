@@ -13,22 +13,17 @@ struct M3UEntry: Equatable {
     }
 }
 
-/// Components of an `smb://` URL, split into the network host, the
-/// shared resource name, and the file path within the share:
-///
-/// `smb://spacestation.local/Holo Deck/Musik/Roxy Music/Avalon/03 Avalon.mp3`
-///
-/// Share and file path keep their literal characters: a `%20` in the
-/// source URL decodes back to a plain space, and a raw space never
-/// needs escaping.
 struct SMBResource: Equatable {
     /// Hostname or address of the server hosting the share.
     let host: String
-    /// Name of the shared resource on that server.
+    /// Name of the shared resource on that server (percent-decoded).
     let share: String
     /// Path of the file within the share — unescaped, spaces and all.
     /// Empty when the URL addresses the share root.
     let filePath: String
+    /// Optional user / port from the URL (`smb://user@host:port/share/...`).
+    let user: String?
+    let port: Int?
 
     /// Splits an `smb://` URL into host, share, and file path within
     /// the share. Returns `nil` for any other scheme, or when the URL
@@ -47,6 +42,37 @@ struct SMBResource: Equatable {
         self.host = host
         self.share = first
         self.filePath = segments.dropFirst().joined(separator: "/")
+        self.user = url.user
+        self.port = url.port
+    }
+
+    // MARK: - Derived values
+
+    /// Stable, case-insensitive identity of the share (for caches).
+    var key: String { "\(host.lowercased())/\(share.lowercased())" }
+
+    /// `smb://[user@]host[:port]/share` — the only form NetFS should mount.
+    var shareURL: URL? {
+        var c = URLComponents()
+        c.scheme = "smb"
+        c.user = user
+        c.host = host
+        c.port = port
+        c.path = "/" + share          // URLComponents encodes spaces etc. itself
+        return c.url
+    }
+
+    /// The file inside a mounted share, given the share's mountpoint.
+    func fileURL(in mountPoint: URL) -> URL {
+        filePath
+            .split(separator: "/", omittingEmptySubsequences: true)
+            .reduce(mountPoint) { $0.appendingPathComponent(String($1), isDirectory: false) }
+    }
+
+    /// Same server and share? (host and share names compare case-insensitively)
+    func isSameShare(as other: SMBResource) -> Bool {
+        host.caseInsensitiveCompare(other.host) == .orderedSame &&
+        share.caseInsensitiveCompare(other.share) == .orderedSame
     }
 }
 

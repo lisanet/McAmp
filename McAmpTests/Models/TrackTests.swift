@@ -37,6 +37,18 @@ struct TrackTests {
         #expect(track.duration == 0)
     }
 
+    @Test func fromSMB_whenTheShareCannotBeMounted_fallsBackToTheSmbURL() async {
+        // .invalid is reserved (RFC 6761) — the mount attempt fails fast.
+        let smbURL = URL(string: "smb://nosuchhost-package.invalid/musik/track.mp3")!
+        let track = await Track.fromSMB(smbURL)
+        // With no mount, the smb URL stays the track's only address.
+        #expect(track.url == smbURL)
+        #expect(track.smbURL == smbURL)
+        #expect(track.title == "track")
+        #expect(track.artist == "Unknown Artist")
+        #expect(track.duration == 0)
+    }
+
     @Test func displayTitle_formatsArtistAndTitle() {
         let track = Track(url: URL(fileURLWithPath: "/tmp/x.m4a"),
                           title: "Song", artist: "Band", album: "", duration: 0)

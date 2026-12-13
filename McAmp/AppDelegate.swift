@@ -74,10 +74,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         let savedTracks = stateManager.loadSavedPlaylist()
         if !savedTracks.isEmpty {
-            playlistManager.addTracks(savedTracks)
-            if appState.lastTrackIndex >= 0, appState.lastTrackIndex < savedTracks.count {
-                playlistManager.currentIndex = appState.lastTrackIndex
-                audioEngine.load(url: savedTracks[appState.lastTrackIndex].url)
+            Task {
+                await playlistManager.addSavedTracks(savedTracks)
+                let i = appState.lastTrackIndex
+                if i >= 0, i < playlistManager.tracks.count {
+                    playlistManager.currentIndex = i
+                    audioEngine.load(url: playlistManager.tracks[i].url)
+                }
             }
         }
 

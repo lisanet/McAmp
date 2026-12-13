@@ -388,6 +388,32 @@ struct PlaylistManagerTests {
         #expect(pm.tracks[0].title == "existing")
     }
 
+    @Test func addM3U_smbEntriesKeepTheirShareAddress() async throws {
+        let dir = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let m3uURL = dir.appendingPathComponent("list.m3u8")
+        try """
+        #EXTM3U
+        #EXTINF:1,Share Song
+        smb://nosuchhost-package.invalid/musik/track.mp3
+        """.write(to: m3uURL, atomically: true, encoding: .utf8)
+
+        let pm = PlaylistManager()
+        let summary = try await pm.addM3U(url: m3uURL)
+
+        // An smb entry becomes a track even when its share can't be
+        // mounted — it isn't counted as missing, it just keeps its URL.
+        #expect(summary.imported == 1)
+        #expect(summary.missing == 0)
+        #expect(pm.tracks.count == 1)
+        #expect(pm.tracks[0].url.scheme?.lowercased() == "smb")
+        #expect(pm.tracks[0].smbURL?.host == "nosuchhost-package.invalid")
+        #expect(pm.tracks[0].smbURL?.path == "/musik/track.mp3")
+    }
+
     // MARK: - Music library import
 
     @Test func importMusicLibrary_skipsStreamingOnlyAndMissingFiles() async throws {
