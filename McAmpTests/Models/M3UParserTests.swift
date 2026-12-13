@@ -202,6 +202,112 @@ struct M3UParserTests {
         #expect(entries[0].url.path == "/a.mp3")
     }
 
+    // MARK: - SMB entries
+
+    @Test func smbURLsAreSplitIntoHostShareAndPath() throws {
+        let text = """
+        #EXTM3U
+        #EXTINF:230, Roxy Music - Avalon
+        smb://spacestation.local/Holo Deck/Musik/Roxy Music/Avalon/03 Avalon.mp3
+        """
+        let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base)
+        #expect(entries.count == 1)
+        #expect(entries[0].url.scheme?.lowercased() == "smb")
+        let smb = entries[0].smb
+        #expect(smb?.host == "spacestation.local")
+        #expect(smb?.share == "Holo Deck")
+        #expect(smb?.filePath == "Musik/Roxy Music/Avalon/03 Avalon.mp3")
+        // Spaces in the path stay unescaped — no need to encode them.
+        #expect(smb?.filePath.contains(" ") == true)
+    }
+
+    @Test func smbURLsWithPercentEncodedSpacesDecodeBackToLiteralSpaces() throws {
+        let text = "smb://spacestation.local/Holo%20Deck/Musik/Roxy%20Music/Avalon/03%20Avalon.mp3\n"
+        let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base)
+        #expect(entries.count == 1)
+        let smb = entries[0].smb
+        #expect(smb?.host == "spacestation.local")
+        #expect(smb?.share == "Holo Deck")
+        #expect(smb?.filePath == "Musik/Roxy Music/Avalon/03 Avalon.mp3")
+    }
+
+    @Test func smbSchemeIsCaseInsensitive() throws {
+        let text = "SMB://SpaceStation.Local/holodeck/showdown.mp3\n"
+        let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base)
+        #expect(entries.count == 1)
+        #expect(entries[0].url.scheme?.lowercased() == "smb")
+        #expect(entries[0].smb?.host == "SpaceStation.Local")
+        #expect(entries[0].smb?.share == "holodeck")
+        #expect(entries[0].smb?.filePath == "showdown.mp3")
+    }
+
+    @Test func plsEntriesResolveSmbURLs() throws {
+        let text = """
+        [playlist]
+        NumberOfEntries=2
+        File1=smb://spacestation.local/Holo Deck/Musik/Roxy Music/Avalon/03 Avalon.mp3
+        Title1=Roxy Music - Avalon
+        Length1=230
+        File2=smb://[fd00::1]:445/share/live.mp3
+        Title2=Live Stream
+        Length2=-1
+        """
+        let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base, fileExtension: "pls")
+        #expect(entries.count == 2)
+        #expect(entries[0].smb?.host == "spacestation.local")
+        #expect(entries[0].smb?.share == "Holo Deck")
+        #expect(entries[0].smb?.filePath == "Musik/Roxy Music/Avalon/03 Avalon.mp3")
+        #expect(entries[0].title == "Roxy Music - Avalon")
+        #expect(entries[0].duration == 230)
+        #expect(entries[1].smb?.host == "fd00::1")
+        #expect(entries[1].smb?.share == "share")
+        #expect(entries[1].smb?.filePath == "live.mp3")
+        #expect(entries[1].duration == 0)
+    }
+
+    @Test func smbURLsNeverResolveAgainstBaseDirectory() throws {
+        // An absolute smb URL must survive untouched instead of being
+        // mistaken for a path relative to the playlist folder.
+        let text = "smb://server/song.mp3\n"
+        let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base)
+        #expect(entries.count == 1)
+        #expect(entries[0].url.scheme?.lowercased() == "smb")
+        #expect(entries[0].url.host == "server")
+        #expect(entries[0].url.path == "/song.mp3")
+        #expect(entries[0].smb?.host == "server")
+    }
+
+    @Test func smbEntriesWithoutHostOrShareHaveNoResource() throws {
+        // Bare "smb://" and host-less forms must not yield a usable resource.
+        let text = "smb://\nsmb:///nosehare\n"
+        let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base)
+        #expect(entries.count == 2)
+        #expect(entries[0].smb == nil)
+        #expect(entries[1].smb == nil)
+    }
+
+    @Test func nonSMBPathsReportNoSMBResource() throws {
+        let text = """
+        /Users/me/local.mp3
+        file:///Users/me/another.mp3
+        """
+        let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base)
+        #expect(entries.count == 2)
+        #expect(entries[0].smb == nil)
+        #expect(entries[1].smb == nil)
+    }
+
+    @Test func ipv4AddressAloneAsSinglePathSegmentIsTheShare() throws {
+        // "smb://host/music.mp3" — the single leading path segment IS the
+        // share; there is no file path within the share.
+        let text = "smb://192.168.1.10/music.mp3\n"
+        let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base)
+        let smb = entries[0].smb
+        #expect(smb?.host == "192.168.1.10")
+        #expect(smb?.share == "music.mp3")
+        #expect(smb?.filePath == "")
+    }
+
     @Test func m3u8UTF8EncodingByExtension() throws {
         let text = "/a/日本.mp3\n"
         let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base, fileExtension: "m3u8")

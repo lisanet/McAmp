@@ -4,6 +4,50 @@ struct M3UEntry: Equatable {
     let url: URL
     let duration: TimeInterval?
     let title: String?
+
+    /// Parsed view of an entry pointing into an SMB network share
+    /// (host, share name, and the file path within that share).
+    /// `nil` for local files and internet streams.
+    var smb: SMBResource? {
+        SMBResource(url: url)
+    }
+}
+
+/// Components of an `smb://` URL, split into the network host, the
+/// shared resource name, and the file path within the share:
+///
+/// `smb://spacestation.local/Holo Deck/Musik/Roxy Music/Avalon/03 Avalon.mp3`
+///
+/// Share and file path keep their literal characters: a `%20` in the
+/// source URL decodes back to a plain space, and a raw space never
+/// needs escaping.
+struct SMBResource: Equatable {
+    /// Hostname or address of the server hosting the share.
+    let host: String
+    /// Name of the shared resource on that server.
+    let share: String
+    /// Path of the file within the share — unescaped, spaces and all.
+    /// Empty when the URL addresses the share root.
+    let filePath: String
+
+    /// Splits an `smb://` URL into host, share, and file path within
+    /// the share. Returns `nil` for any other scheme, or when the URL
+    /// carries no host or no share.
+    init?(url: URL) {
+        guard url.scheme?.lowercased() == "smb" else { return nil }
+
+        // `.path` arrives percent-decoded, so "Holo%20Deck" surfaces as
+        // "Holo Deck" — spaces stay literal and need no escaping.
+        let segments = url.path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        guard
+            let host = url.host, !host.isEmpty,
+            let first = segments.first
+        else { return nil }
+
+        self.host = host
+        self.share = first
+        self.filePath = segments.dropFirst().joined(separator: "/")
+    }
 }
 
 enum M3UParseError: Error {
@@ -168,10 +212,10 @@ enum M3UParser {
             let decoded = raw.removingPercentEncoding ?? raw
             return URL(fileURLWithPath: decoded)
         }
-        // Webradio / andere absolute URLs
+        // Absolute network URLs (streams, SMB shares) travel untouched.
         if let url = URL(string: path),
            let scheme = url.scheme?.lowercased(),
-           scheme == "http" || scheme == "https" {
+           scheme == "http" || scheme == "https" || scheme == "smb" {
             return url
         }
         if path.hasPrefix("/") {
