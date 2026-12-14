@@ -21,7 +21,14 @@ struct PlaylistManagerTests {
         let pm = PlaylistManager()
         pm.addTracks([makeTrack("a"), makeTrack("b")])
         #expect(pm.tracks.count == 2)
-        #expect(pm.currentIndex == -1)
+        // Filling an empty playlist selects the first track (it becomes current).
+        #expect(pm.currentIndex == 0)
+
+        // Appending to a non-empty playlist keeps the current selection in place.
+        pm.addTracks([makeTrack("c")])
+        #expect(pm.tracks.count == 3)
+        #expect(pm.currentIndex == 0)
+        #expect(pm.tracks.map(\.title) == ["a", "b", "c"])
     }
 
     @Test func removeTrack_beforeCurrent_decrementsIndex() {

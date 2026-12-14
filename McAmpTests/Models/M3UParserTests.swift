@@ -108,7 +108,9 @@ struct M3UParserTests {
         """
         let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base)
         #expect(entries.count == 1)
-        #expect(entries[0].duration == nil)
+        // A negative EXTINF duration ("unknown" / infinite stream) is normalized
+        // to 0 — the parser never lets a negative leak into the track metadata.
+        #expect(entries[0].duration == 0)
         #expect(entries[0].title == "Streaming Song")
     }
 
@@ -191,15 +193,21 @@ struct M3UParserTests {
         #expect(entries[0].url.path == "/Users/me/My Music/a.mp3")
     }
 
-    @Test func nonFileSchemesAreSkipped() throws {
+    @Test func httpAndHttpsUrlsBecomeEntries() throws {
+        // Internet stream URLs are kept alongside local file paths — the parser
+        // never drops a line just because its scheme isn't a file.
         let text = """
         http://example.com/stream.mp3
         https://example.com/radio
         /a.mp3
         """
         let entries = try M3UParser.parse(data: text.data(using: .utf8)!, baseURL: base)
-        #expect(entries.count == 1)
-        #expect(entries[0].url.path == "/a.mp3")
+        #expect(entries.count == 3)
+        #expect(entries[0].url.scheme?.lowercased() == "http")
+        #expect(entries[0].url.path == "/stream.mp3")
+        #expect(entries[1].url.scheme?.lowercased() == "https")
+        #expect(entries[1].url.path == "/radio")
+        #expect(entries[2].url.path == "/a.mp3")
     }
 
     // MARK: - SMB entries
