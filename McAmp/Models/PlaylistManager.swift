@@ -619,7 +619,7 @@ class PlaylistManager: ObservableObject {
             if track.isStream {
                 lines.append(track.url.absoluteString)
             } else if let smb = track.smbURL ?? SMBMount.smbURL(forLocalFile: track.url) {
-                lines.append(smb.absoluteString)       // smb://host/share/path, percent-encoded
+                lines.append(smb.absoluteString.removingPercentEncoding ?? smb.absoluteString)
             } else {
                 lines.append(track.url.path)
             }
